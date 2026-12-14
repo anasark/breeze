@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breeze · Fan control for Apple silicon MacBooks</title>
+<meta name="description" content="Breeze sets your MacBook fan from the sensor and temperatures you choose. Keep the battery cool, give the CPU more air, or hold any RPM. Free and open source.">
+<meta property="og:title" content="Breeze · Fan control for Apple silicon MacBooks">
+<meta property="og:description" content="Pick the sensor and the temperatures, and Breeze sets the fan. Free and open source.">
+<meta property="og:image" content="https://breeze.anasabdur.com/icon.png">
+<link rel="icon" href="icon.png">
+<!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YR9DM2V1DB"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-YR9DM2V1DB');
+</script>
+<style>
+  :root {
+    --bg: #0d1015;
+    --panel: #151a21;
+    --panel-hi: #1b212a;
+    --line: #232934;
+    --text: #e9edf3;
+    --muted: #8b94a4;
+    --faint: #5a6372;
+    --accent: #3dd6c6;
+    --accent-strong: #63e6d8;
+    --heat: linear-gradient(90deg, #4fb3ff, #3dd6a0, #f2c94c, #ff8a4c, #ff4d5e);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 520px at 50% -160px, #11403f 0%, transparent 70%),
+      radial-gradient(700px 400px at 90% 30%, #2a1a1d55 0%, transparent 70%),
+      var(--bg);
+    background-repeat: no-repeat;
+    color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-strong); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+
+  header { text-align: center; padding: 60px 0 10px; }
+  header img { width: 112px; height: 112px; }
+  h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.08; margin: 10px 0 14px; letter-spacing: -0.025em; }
+  h1 .heat { background: var(--heat); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { color: var(--muted); font-size: clamp(17px, 2.4vw, 20px); max-width: 620px; margin: 0 auto; }
+  .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .chip { font-size: 13px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); background: #151a2199; border-radius: 99px; padding: 5px 12px; }
+  .chip b { color: var(--text); }
+
+  /* The product: a window frame around a real screenshot. */
+  .shot {
+    margin: 44px auto 0;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--panel);
+    overflow: hidden;
+    box-shadow: 0 40px 120px -30px #000, 0 0 0 1px #ffffff08 inset;
+  }
+  .shot .bar { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: #0f1318; border-bottom: 1px solid var(--line); }
+  .shot .bar i { width: 12px; height: 12px; border-radius: 50%; background: #2a313c; }
+  .shot .bar i:nth-child(1) { background: #ff5f57; }
+  .shot .bar i:nth-child(2) { background: #febc2e; }
+  .shot .bar i:nth-child(3) { background: #28c840; }
+  .shot .view { height: clamp(260px, 56vw, 560px); overflow: hidden; position: relative; }
+  .shot .view img { width: 100%; display: block; }
+  .shot .view::after { content: ""; position: absolute; inset: auto 0 0 0; height: 120px; background: linear-gradient(transparent, var(--panel)); }
+
+  .install {
+    margin-top: 28px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px;
+  }
+  .install h2 { margin: 0 0 6px; font-size: 22px; }
+  .install > p { margin: 0 0 16px; color: var(--muted); }
+  .command { display: flex; gap: 10px; align-items: stretch; }
+  .command code {
+    flex: 1; min-width: 0;
+    background: #07090c99;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+    color: #c9f5ef;
+    overflow-wrap: anywhere;
+  }
+  button, .button {
+    font: inherit; font-weight: 600;
+    border: 0; border-radius: 10px;
+    padding: 12px 18px;
+    cursor: pointer; text-decoration: none;
+    display: inline-block;
+  }
+  #copy { background: var(--accent); color: #062421; min-width: 84px; }
+  #copy:hover, .button.primary:hover { background: var(--accent-strong); }
+  .button.primary { background: var(--accent); color: #062421; }
+  .small { font-size: 14px; color: var(--muted); }
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .way { background: #0d101599; border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
+  .way h3 { margin: 0 0 14px; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+  .way .command { flex-direction: column; }
+  .tag { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #062421; font-size: 14px; }
+  .steps { margin: 16px 0 0; padding-left: 22px; color: var(--muted); font-size: 15px; }
+  .steps li { margin-bottom: 6px; }
+  .steps b { color: var(--text); }
+
+  section { padding: 64px 0 0; }
+  section > h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.015em; }
+  section > p.sub { color: var(--muted); margin: 0 0 22px; max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .card .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 12px; font-size: 17px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Preset curve explainer */
+  .curve { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: stretch; }
+  .curve svg { width: 100%; height: auto; display: block; }
+  .legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .legend li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; color: var(--muted); font-size: 15px; }
+  .legend b { color: var(--text); display: block; font-size: 16px; margin-bottom: 2px; }
+
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .mode { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .mode.on { border-color: #3dd6c666; background: linear-gradient(#3dd6c614, transparent 60%), var(--panel); }
+  .mode h3 { margin: 0 0 6px; font-size: 17px; }
+  .mode p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .helper { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .faq details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin-bottom: 10px; }
+  .faq summary { cursor: pointer; font-weight: 600; }
+  .faq details p { color: var(--muted); margin: 10px 0 2px; font-size: 15px; }
+  .faq pre.codeblock { position: relative; margin: 10px 0 4px; padding: 14px 16px; background: #07090c; border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .faq pre.codeblock code { display: block; font: 12px/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: #c9f5ef; background: none; border: 0; padding: 0; white-space: pre; overflow-wrap: normal; }
+  .copy-mini { position: absolute; top: 8px; right: 8px; font: 600 12px system-ui, sans-serif; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  .copy-mini:hover { color: var(--text); }
+  .faq code { font: 13px ui-monospace, "SF Mono", Menlo, monospace; color: #c9f5ef; background: #07090c99; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; overflow-wrap: anywhere; }
+
+  .support { text-align: center; background: linear-gradient(#ff6b8112, transparent 70%), var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 34px 24px; }
+  .support h2 { margin: 0 0 8px; font-size: 26px; }
+  .support p { color: var(--muted); margin: 0 auto 20px; max-width: 520px; }
+  .support .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .button.kofi { background: #ff6b81; color: #fff; }
+  .button.kofi:hover { background: #ff8597; }
+  .button.trakteer { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .button.trakteer:hover { border-color: #ff6b81; }
+  .support .small { margin-top: 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 15px; padding: 70px 0 44px; }
+
+  @media (max-width: 720px) {
+    .curve, .helper, .modes { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <img src="icon.png" alt="Breeze icon">
+    <h1>Your fan.<br><span class="heat">Your temperatures.</span></h1>
+    <p class="lead">Breeze is a free fan control app for Apple silicon MacBooks. Pick the sensor and the temperatures, and Breeze sets the fan. Keep the battery cool, give the CPU more air, or hold any RPM you like.</p>
+    <div class="chips">
+      <span class="chip"><b>Free</b> &amp; open source</span>
+      <span class="chip">Apple silicon · macOS 14+</span>
+      <span class="chip">Every sensor, <b>142</b> on an M5</span>
+    </div>
+  </header>
+
+  <div class="shot" aria-label="The Breeze window">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="view"><img src="screenshot.png" alt="Breeze showing the fan at full speed, battery, CPU, GPU and SSD temperatures, three presets and every sensor"></div>
+  </div>
+
+  <div class="install" id="install">
+    <h2>Install</h2>
+    <p>Pick either way. Both install the same app.</p>
+    <div class="ways">
+      <div class="way">
+        <h3><span class="tag">1</span> Download</h3>
+        <a class="button primary" id="download" href="https://github.com/anasark/breeze/releases/latest/download/Breeze.dmg">Download Breeze.dmg</a>
+        <ol class="steps">
+          <li>Open <b>Breeze.dmg</b> and drag Breeze into Applications.</li>
+          <li>Open Breeze. macOS blocks it the first time, because the app is not signed with a paid Apple developer account.</li>
+          <li>In System Settings, go to Privacy &amp; Security and click <b>Open Anyway</b>. You only do this once.</li>
+        </ol>
+      </div>
+      <div class="way">
+        <h3><span class="tag">2</span> Terminal</h3>
+        <div class="command">
+          <code id="cmd">curl -fsSL https://breeze.anasabdur.com/get.sh | bash</code>
+          <button id="copy" type="button">Copy</button>
+        </div>
+        <ol class="steps">
+          <li>Open Terminal, paste the line above and press Return.</li>
+          <li>Breeze is downloaded, put in Applications and opened, with no macOS warning.</li>
+        </ol>
+      </div>
+    </div>
+    <p class="small" style="margin:0">Then click <b style="color:var(--text)">Enable fan control</b> in Breeze and enter your Mac password, once. <a href="#helper">Why?</a> · <a href="https://github.com/anasark/breeze">Source on GitHub</a> · Needs a MacBook with a fan (the MacBook Air has none).</p>
+  </div>
+
+  <section>
+    <h2>Three ways to run the fan</h2>
+    <p class="sub">Switch any time from the window or the menu bar.</p>
+    <div class="modes">
+      <div class="mode"><h3>Auto</h3><p>macOS runs the fan, as if Breeze were not there. Temperatures stay on screen.</p></div>
+      <div class="mode on"><h3>Presets</h3><p>The fan follows the rules you set. Several can be on at once; the one asking for the fastest fan wins.</p></div>
+      <div class="mode"><h3>Manual</h3><p>Hold the fan at any RPM with a slider, or tap Min, 50%, 75% or Max.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>A preset is one simple curve</h2>
+    <p class="sub">Choose a sensor, where Breeze takes over, how fast to start, and where to hit full speed.</p>
+    <div class="curve">
+      <div class="card">
+        <svg viewBox="0 0 420 230" role="img" aria-label="Fan speed against battery temperature: macOS below 33 degrees, 4500 RPM at 33, full speed at 35">
+          <defs>
+            <linearGradient id="h" x1="0" x2="1"><stop offset="0" stop-color="#4fb3ff"/><stop offset=".3" stop-color="#3dd6a0"/><stop offset=".6" stop-color="#f2c94c"/><stop offset=".8" stop-color="#ff8a4c"/><stop offset="1" stop-color="#ff4d5e"/></linearGradient>
+            <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a4c" stop-opacity=".28"/><stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/></linearGradient>
+          </defs>
+          <g stroke="#232934"><line x1="20" y1="60" x2="400" y2="60"/><line x1="20" y1="110" x2="400" y2="110"/><line x1="20" y1="160" x2="400" y2="160"/></g>
+          <path d="M20 190 L170 190 L176 92 L250 30 L400 30 L400 200 L20 200 Z" fill="url(#f)"/>
+          <path d="M20 190 L170 190 L176 92 L250 30 L400 30" fill="none" stroke="url(#h)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="173" y1="14" x2="173" y2="200" stroke="#5a6372" stroke-dasharray="4 4"/>
+          <circle cx="210" cy="64" r="7" fill="#f2c94c" stroke="#151a21" stroke-width="3"/>
+          <g fill="#8b94a4" font-size="12" font-family="-apple-system, sans-serif">
+            <text x="60" y="180">macOS runs it</text>
+            <text x="150" y="222">33°</text><text x="238" y="222">35°</text>
+            <text x="182" y="100" fill="#e9edf3">4,500 RPM</text>
+            <text x="300" y="22" fill="#e9edf3">full speed</text>
+          </g>
+        </svg>
+      </div>
+      <ul class="legend">
+        <li><b>Watch any sensor</b>Battery, hottest CPU, average CPU, GPU, SSD, or the hottest of them all.</li>
+        <li><b>Starts where you say</b>Below the first temperature macOS stays in charge. Above it, Breeze starts at your RPM.</li>
+        <li><b>Rises smoothly</b>Speed climbs in a straight line to full at the second temperature, and only eases off after a 0.5° drop, so it never flutters.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2>What else it does</h2>
+    <div class="grid">
+      <div class="card"><div class="ico" style="background:#4fb3ff1f">🔋</div><h3>Keeps the battery cool</h3><p>Heat ages a battery faster than anything else. The default preset starts the fan when the battery reaches 33°C.</p></div>
+      <div class="card"><div class="ico" style="background:#3dd6a01f">🌡️</div><h3>Every sensor, grouped</h3><p>CPU cores, GPU, battery, SSD, power and ports, each with the hottest and average reading.</p></div>
+      <div class="card"><div class="ico" style="background:#ff4d5e1f">🛟</div><h3>A safety limit</h3><p>At 95°C on the CPU or GPU the fan goes to full speed, whatever the presets or the manual slider say.</p></div>
+      <div class="card"><div class="ico" style="background:#3dd6c61f">🪟</div><h3>In the menu bar</h3><p>Next to the fan icon: the hottest temperature, the fan speed while it spins, both, or just the icon. Click it for the mode, the main temperatures and your presets.</p></div>
+      <div class="card"><div class="ico" style="background:#f2c94c1f">↩️</div><h3>Hands back cleanly</h3><p>If the helper stops for any reason, the fan goes straight back to macOS.</p></div>
+      <div class="card"><div class="ico" style="background:#8b94a41f">🔒</div><h3>Private</h3><p>The app needs no account and collects nothing. It talks only to your Mac's fan and sensors.</p></div>
+    </div>
+  </section>
+
+  <section id="helper">
+    <h2>Why it asks for your password once</h2>
+    <p class="sub">Anyone can read a Mac's sensors, but macOS only lets a process with administrator rights change the fan. So Breeze comes in two parts.</p>
+    <div class="helper">
+      <div class="card"><h3>The app</h3><p>Shows the temperatures, draws the curves and keeps your settings. It runs as you, like any app.</p></div>
+      <div class="card"><h3>The helper</h3><p>A small background process that reads those settings and sets the fan. <b style="color:var(--text)">Enable fan control</b> installs it, with one password prompt. It starts with the Mac and works even when the app is closed.</p></div>
+    </div>
+  </section>
+
+  <section class="faq">
+    <h2>Questions</h2>
+    <details><summary>Is it safe to run the fan from an app?</summary><p>Yes. Breeze only ever sets a speed between the fan's own minimum and maximum, and the CPU and GPU still protect themselves by slowing down if they get too hot. The 95°C safety limit and the clean hand-back to macOS are extra care on top.</p></details>
+    <details><summary>I use Macs Fan Control or TG Pro. Can I keep it?</summary><p>Set it back to automatic and quit it before enabling Breeze. Two apps setting the fan at once keep overwriting each other.</p></details>
+    <details><summary>Which Macs does it work on?</summary><p>MacBooks and other Macs with Apple silicon (M1 or newer) and a fan, on macOS 14 or later. Sensor names were mapped on an M5 MacBook Pro; on other models a few sensors may show their raw key instead of a friendly name.</p></details>
+    <details><summary>How do I uninstall it?</summary><p>In Breeze, open the ⋯ menu next to the status and choose Remove helper, then drag Breeze to the Trash. If the app is already gone, run this in Terminal:</p>
+<pre class="codeblock"><button class="copy-mini" type="button">Copy</button><code>sudo launchctl bootout system/local.breeze.helper
+sudo rm -f /Library/LaunchDaemons/local.breeze.helper.plist
+sudo rm -f /Library/PrivilegedHelperTools/local.breeze.helper</code></pre></details>
+  </section>
+
+  <section id="support">
+    <div class="support">
+      <h2>♥ Support Breeze</h2>
+      <p>Breeze is free and always will be. If it keeps your Mac cool, a small tip helps me keep improving it.</p>
+      <div class="buttons">
+        <a class="button kofi" id="kofi" href="https://ko-fi.com/anasark">Tip on Ko-fi</a>
+        <a class="button trakteer" id="trakteer" href="https://trakteer.id/anasark">Trakteer (Indonesia)</a>
+      </div>
+      <p class="small">Ko-fi takes cards and PayPal. Trakteer takes QRIS, GoPay, OVO and DANA.</p>
+    </div>
+  </section>
+
+  <footer>
+    Made by <a href="https://anasabdur.com">anasabdur.com</a> · MIT License
+  </footer>
+
+</div>
+<script>
+  // Events for Google Analytics: how many people start an install.
+  const track = (name) => { if (typeof gtag === 'function') gtag('event', name); };
+  document.getElementById('download').addEventListener('click', () => track('download_dmg'));
+  document.querySelectorAll('.copy-mini').forEach(b => b.addEventListener('click', () => {
+    navigator.clipboard.writeText(b.nextElementSibling.textContent);
+    b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500);
+  }));
+  document.getElementById('kofi').addEventListener('click', () => track('support_kofi'));
+  document.getElementById('trakteer').addEventListener('click', () => track('support_trakteer'));
+
+  const button = document.getElementById('copy');
+  button.addEventListener('click', async () => {
+    track('copy_install_command');
+    const text = document.getElementById('cmd').textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'Copied';
+    } catch {
+      // Clipboard access can be blocked; select the text so it can be copied by hand.
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById('cmd'));
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      button.textContent = 'Press ⌘C';
+    }
+    setTimeout(() => { button.textContent = 'Copy'; }, 1800);
+  });
+</script>
+</body>
+</html>
