@@ -10,7 +10,32 @@
 <meta property="og:image" content="https://breeze.anasabdur.com/icon.png">
 <link rel="icon" href="icon.png">
 <!-- Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-YR9DM2V1DB"></script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-YR9DM2V1DB">
+  // Terminal demo: types the command, then shows what the installer prints. Static without JavaScript or with reduced motion.
+  (() => {
+    const term = document.querySelector('.term');
+    if (!term || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const typed = term.querySelector('.typed');
+    const full = typed.textContent;
+    const later = [...term.querySelectorAll('.out, .end')];
+    const play = () => {
+      typed.textContent = '';
+      typed.parentElement.classList.add('cursor');
+      later.forEach(l => l.classList.add('hidden'));
+      let i = 0;
+      const type = setInterval(() => {
+        typed.textContent = full.slice(0, ++i);
+        if (i < full.length) return;
+        clearInterval(type);
+        typed.parentElement.classList.remove('cursor');
+        later.forEach((l, n) => setTimeout(() => l.classList.remove('hidden'), 500 + n * 450));
+      }, 32);
+    };
+    new IntersectionObserver((entries, obs) => {
+      if (entries[0].isIntersecting) { obs.disconnect(); play(); }
+    }, { threshold: 0.5 }).observe(term);
+  })();
+</script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
@@ -19,6 +44,7 @@
 </script>
 <style>
   :root {
+    --on-accent: #062421;
     --bg: #0d1015;
     --panel: #151a21;
     --panel-hi: #1b212a;
@@ -103,6 +129,26 @@
   #copy { background: var(--accent); color: #062421; min-width: 84px; }
   #copy:hover, .button.primary:hover { background: var(--accent-strong); }
   .button.primary { background: var(--accent); color: #062421; }
+  .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 18px; align-items: start; margin-top: 18px; }
+  @media (max-width: 760px) { .setup { grid-template-columns: 1fr; } }
+  .howto { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
+  .howto li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; background: #00000033; border: 1px solid var(--line); border-radius: 12px; padding: 14px; color: var(--muted); font-size: 15px; }
+  .howto li::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 14px; }
+  .howto b { display: block; color: var(--text); margin-bottom: 2px; }
+  kbd { font: 600 12px system-ui, sans-serif; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+  .term { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid #ffffff1f; background: #0b0b0d; box-shadow: 0 18px 50px #00000080; }
+  .term .bar { position: relative; display: flex; gap: 7px; padding: 11px 12px; background: #2b2b2f; }
+  .term .bar i { width: 12px; height: 12px; border-radius: 50%; }
+  .term .bar i:nth-child(1) { background: #ff5f57; } .term .bar i:nth-child(2) { background: #febc2e; } .term .bar i:nth-child(3) { background: #28c840; }
+  .term .bar span { position: absolute; inset: 0; display: grid; place-items: center; font: 600 12px system-ui, sans-serif; color: #a1a1a6; pointer-events: none; }
+  .term .term-screen { padding: 14px 16px 18px; min-height: 168px; font: 12.5px/1.7 ui-monospace, "SF Mono", Menlo, monospace; color: #e5e5e7; }
+  .term .line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term .prompt { color: var(--accent); }
+  .term .hidden { visibility: hidden; }
+  .term .cursor::after { content: ""; display: inline-block; width: 7px; height: 1.15em; margin-left: 2px; background: #e5e5e7; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .term .cursor::after { animation: none; } }
+  .trust { margin: 16px 0 0; font-size: 14px; color: var(--muted); }
   .small { font-size: 14px; color: var(--muted); }
   .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 18px; }
   .way { background: #0d101599; border: 1px solid var(--line); border-radius: 14px; padding: 18px; min-width: 0; }
@@ -182,30 +228,30 @@
 
   <div class="install" id="install">
     <h2>Install</h2>
-    <p>Pick either way. Both install the same app.</p>
-    <div class="ways">
-      <div class="way">
-        <h3><span class="tag">1</span> Download</h3>
-        <a class="button primary" id="download" href="https://github.com/anasark/breeze/releases/latest/download/Breeze.dmg">Download Breeze.dmg</a>
-        <ol class="steps">
-          <li>Open <b>Breeze.dmg</b> and drag Breeze into Applications.</li>
-          <li>Open Breeze. macOS blocks it the first time, because the app is not signed with a paid Apple developer account.</li>
-          <li>In System Settings, go to Privacy &amp; Security and click <b>Open Anyway</b>. You only do this once.</li>
-        </ol>
-      </div>
-      <div class="way">
-        <h3><span class="tag">2</span> Terminal</h3>
-        <div class="command">
-          <code id="cmd">curl -fsSL https://breeze.anasabdur.com/get.sh | bash</code>
-          <button id="copy" type="button">Copy</button>
-        </div>
-        <ol class="steps">
-          <li>Open Terminal, paste the line above and press Return.</li>
-          <li>Breeze is downloaded, put in Applications and opened, with no macOS warning.</li>
-        </ol>
-      </div>
+    <p>One line in Terminal. It downloads Breeze from GitHub, puts it in Applications and opens it.</p>
+    <div class="command">
+      <code id="cmd">curl -fsSL https://breeze.anasabdur.com/get.sh | bash</code>
+      <button id="copy" type="button">Copy</button>
     </div>
-    <p class="small" style="margin:0">Then click <b style="color:var(--text)">Enable fan control</b> in Breeze and enter your Mac password, once. <a href="#helper">Why?</a> · <a href="https://github.com/anasark/breeze">Source on GitHub</a> · Needs a MacBook with a fan (the MacBook Air has none).</p>
+    <div class="setup">
+      <ol class="howto">
+        <li><div><b>Open Terminal</b>Press <kbd>⌘</kbd> <kbd>Space</kbd>, type <b style="display:inline">Terminal</b> and press <kbd>Return</kbd>.</div></li>
+        <li><div><b>Paste the line</b>Click Copy above, then press <kbd>⌘</kbd> <kbd>V</kbd> and <kbd>Return</kbd> in Terminal.</div></li>
+        <li><div><b>Done</b>Breeze opens by itself, with no security warning.</div></li>
+      </ol>
+      <figure class="term" aria-label="What Terminal shows while Breeze installs">
+        <div class="bar"><i></i><i></i><i></i><span>Terminal — zsh</span></div>
+        <div class="term-screen">
+          <span class="line"><span class="prompt">you@MacBook ~ %</span> <span class="typed">curl -fsSL https://breeze.anasabdur.com/get.sh | bash</span></span>
+          <span class="line out">Downloading Breeze…</span>
+          <span class="line out">Breeze is installed in /Applications and running.</span>
+          <span class="line out">Click "Enable fan control" in the Breeze window to let it set the fan speed.</span>
+          <span class="line end cursor"><span class="prompt">you@MacBook ~ %</span> </span>
+        </div>
+      </figure>
+    </div>
+    <p class="trust">What the line does: it checks that your Mac is supported, downloads Breeze from its <a href="https://github.com/anasark/breeze/releases/latest">latest GitHub release</a>, copies it into Applications and opens it. Nothing else, and no password. <a href="get.sh">Read the script</a>.</p>
+    <p class="small" style="margin:10px 0 0">Then click <b style="color:var(--text)">Enable fan control</b> in Breeze and enter your Mac password, once. <a href="#helper">Why?</a> · <a href="https://github.com/anasark/breeze">Source on GitHub</a> · Needs a MacBook with a fan (the MacBook Air has none).</p>
   </div>
 
   <section>
@@ -275,6 +321,7 @@
     <details><summary>Is it safe to run the fan from an app?</summary><p>Yes. Breeze only ever sets a speed between the fan's own minimum and maximum, and the CPU and GPU still protect themselves by slowing down if they get too hot. The 95°C safety limit and the clean hand-back to macOS are extra care on top.</p></details>
     <details><summary>I use Macs Fan Control or TG Pro. Can I keep it?</summary><p>Set it back to automatic and quit it before enabling Breeze. Two apps setting the fan at once keep overwriting each other.</p></details>
     <details><summary>Which Macs does it work on?</summary><p>MacBooks and other Macs with Apple silicon (M1 or newer) and a fan, on macOS 14 or later. Sensor names were mapped on an M5 MacBook Pro; on other models a few sensors may show their raw key instead of a friendly name.</p></details>
+    <details><summary>Why install from Terminal and not a download?</summary><p>Apps from outside the App Store only open without a warning if the developer pays Apple for a signing account. Breeze is free and does not have one yet, so a downloaded copy would be stopped by macOS with a scary message. The Terminal line installs the same app, built from the open source code on GitHub, without that warning. You can <a href="get.sh">read the script</a> first: it is about 30 lines.</p></details>
     <details><summary>How do I uninstall it?</summary><p>In Breeze, open the ⋯ menu next to the status and choose Remove helper, then drag Breeze to the Trash. If the app is already gone, run this in Terminal:</p>
 <pre class="codeblock"><button class="copy-mini" type="button">Copy</button><code>sudo launchctl bootout system/local.breeze.helper
 sudo rm -f /Library/LaunchDaemons/local.breeze.helper.plist
@@ -301,7 +348,6 @@ sudo rm -f /Library/PrivilegedHelperTools/local.breeze.helper</code></pre></deta
 <script>
   // Events for Google Analytics: how many people start an install.
   const track = (name) => { if (typeof gtag === 'function') gtag('event', name); };
-  document.getElementById('download').addEventListener('click', () => track('download_dmg'));
   document.querySelectorAll('.copy-mini').forEach(b => b.addEventListener('click', () => {
     navigator.clipboard.writeText(b.nextElementSibling.textContent);
     b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500);

@@ -23,20 +23,13 @@ rm build/smc.o
 codesign --force --sign - "$APP/Contents/Resources/breeze-helper"
 codesign --force --sign - "$APP"
 
-# Two files for a GitHub release:
-#   Breeze.dmg  the download people open and drag to Applications
-#   Breeze.zip  what the one-line installer (docs/get.sh) fetches
+# The file for a GitHub release: Breeze.zip, what the one-line installer (docs/get.sh) fetches.
 ditto -c -k --keepParent "$APP" build/Breeze.zip
 
-STAGE="$(mktemp -d)"
-ditto "$APP" "$STAGE/Breeze.app"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Breeze" -srcfolder "$STAGE" -ov -format UDZO -quiet build/Breeze.dmg
-rm -rf "$STAGE"
 
 if [ "${1:-}" = "--no-install" ]; then
     echo "Built $APP"
-    echo "Release files: build/Breeze.dmg and build/Breeze.zip"
+    echo "Release file: build/Breeze.zip"
     exit 0
 fi
 
@@ -48,4 +41,4 @@ rm -rf /Applications/Breeze.app
 ditto "$APP" /Applications/Breeze.app
 open /Applications/Breeze.app
 echo "Installed /Applications/Breeze.app"
-echo "Release files: build/Breeze.dmg and build/Breeze.zip"
+echo "Release file: build/Breeze.zip"

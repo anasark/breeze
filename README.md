@@ -14,21 +14,17 @@ A free fan control app for Apple silicon MacBooks. Pick the sensor and the tempe
 
 ## Install
 
-Pick either way. Both install the same app.
-
-**1. Download**
-
-1. Download [Breeze.dmg](https://github.com/anasark/breeze/releases/latest/download/Breeze.dmg).
-2. Open it and drag Breeze into Applications.
-3. Open Breeze. macOS blocks it the first time, because the app is not signed with a paid Apple developer account. Go to **System Settings › Privacy & Security** and click **Open Anyway**. You only do this once.
-
-**2. Terminal**
-
-Paste this line and press Return. There is no macOS warning this way.
+Open Terminal, paste this line and press Return:
 
 ```bash
 curl -fsSL https://breeze.anasabdur.com/get.sh | bash
 ```
+
+1. **Open Terminal:** press `⌘ Space`, type `Terminal`, press `Return`.
+2. **Paste the line:** `⌘ V`, then `Return`.
+3. **Done:** Breeze is downloaded from the latest GitHub release, put in Applications and opened, with no macOS security warning.
+
+The line runs [docs/get.sh](docs/get.sh), a short script you can read first. It needs no password and installs nothing else.
 
 Needs a Mac with Apple silicon (M1 or newer), a fan (the MacBook Air has none) and macOS 14 or later. More at [breeze.anasabdur.com](https://breeze.anasabdur.com).
 
@@ -88,7 +84,7 @@ Needs the Xcode command line tools.
 ./install.sh
 ```
 
-This builds the app, puts it in /Applications and opens it. Run it again after any code change, then click **Update helper** in Breeze if the helper changed. It also writes `build/Breeze.dmg` and `build/Breeze.zip`, the files to upload when publishing a release. `./install.sh --no-install` builds without touching /Applications.
+This builds the app, puts it in /Applications and opens it. Run it again after any code change, then click **Update helper** in Breeze if the helper changed. It also writes `build/Breeze.zip`, the file to upload when publishing a release. `./install.sh --no-install` builds without touching /Applications.
 
 The code is in four parts:
 
@@ -106,7 +102,7 @@ Sensor names were mapped on an M5 MacBook Pro by loading the CPU and watching wh
 ### Publishing a release
 
 1. Run `./install.sh`.
-2. On GitHub, create a new release and attach both `build/Breeze.dmg` and `build/Breeze.zip`. Keep those file names: the website downloads Breeze.dmg and get.sh downloads Breeze.zip from the latest release.
+2. On GitHub, create a new release and attach `build/Breeze.zip`. Keep that file name: get.sh downloads Breeze.zip from the latest release.
 
 The website is the `docs/` folder, served by GitHub Pages.
 
