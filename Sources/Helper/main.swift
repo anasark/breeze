@@ -59,6 +59,25 @@ var effective: [UUID: Double] = [:]
 var lastDecision = ""
 var wasManual: Bool? = nil
 
+/// Speed changes are spread over a few seconds so the fan never jumps.
+/// Rising is quicker than falling: heat matters more than a slow wind-down.
+enum Ramp {
+    static let upPerSecond = 600.0       // min to max on an M5 in about 7 s
+    static let downPerSecond = 250.0     // max back to min in about 17 s
+    static let safetyPerSecond = 3000.0  // the safety limit still reaches max in about 1.5 s
+    static let tick = 0.5                // seconds between steps while ramping
+
+    static func step(from current: Double, to goal: Double, seconds: Double, urgent: Bool) -> Double {
+        if goal > current {
+            return min(goal, current + (urgent ? safetyPerSecond : upPerSecond) * seconds)
+        }
+        return max(goal, current - downPerSecond * seconds)
+    }
+}
+/// The speed Breeze last asked for, or nil while macOS runs the fan.
+var commanded: Double? = nil
+var lastTick = Date()
+
 while stopRequested == 0 {
     let fans = reader.fans()
     let temps = SourceTemps(reader.temperatures())
@@ -87,27 +106,50 @@ while stopRequested == 0 {
         best = (maxRPM, "Safety limit", chip)
     }
 
+    let now = Date()
+    // Capped so the first step after a quiet spell stays small.
+    let elapsed = min(now.timeIntervalSince(lastTick), Ramp.tick * 1.5)
+    lastTick = now
+    var ramping = false
+
     if let b = best {
-        let rpm = (b.rpm / 50).rounded() * 50
-        let decision = "\(b.name) → \(Int(rpm)) RPM"
+        let goal = (b.rpm / 50).rounded() * 50
+        let decision = "\(b.name) → \(Int(goal)) RPM"
         if decision != lastDecision {
             log((b.temp.map { String(format: "%.1f°C, ", $0) } ?? "") + decision)
             lastDecision = decision
         }
-        if !dryRun && !reader.setRPM(rpm, fans: fans) { error = "could not write to the SMC" }
+        // Take over from where the fan is now, never below its minimum.
+        let floor = fans.map(\.minRPM).max() ?? 0
+        let start = commanded ?? max(fans.map(\.actual).max() ?? floor, floor)
+        let next = Ramp.step(from: start, to: goal, seconds: elapsed, urgent: b.name == "Safety limit")
+        commanded = next
+        ramping = next != goal
+        if !dryRun && !reader.setRPM(next, fans: fans) { error = "could not write to the SMC" }
         wasManual = true
-        writeStatus(FanStatus(time: Date(), manual: true, targetRPM: rpm, winner: b.name, sourceTemp: b.temp, error: error, dryRun: dryRun))
+        writeStatus(FanStatus(time: now, manual: true, targetRPM: goal, winner: b.name, sourceTemp: b.temp, error: error, dryRun: dryRun))
+    } else if let current = commanded, let floor = fans.map(\.minRPM).max(), current > floor {
+        // Ease down to the minimum before handing back, so the fan does not stop dead.
+        if lastDecision != "easing" { log("easing back to automatic"); lastDecision = "easing" }
+        let next = Ramp.step(from: current, to: floor, seconds: elapsed, urgent: false)
+        commanded = next
+        ramping = true
+        if !dryRun && !reader.setRPM(next, fans: fans) { error = "could not write to the SMC" }
+        writeStatus(FanStatus(time: now, manual: true, targetRPM: floor, winner: "Easing off", sourceTemp: nil, error: error, dryRun: dryRun))
     } else {
+        commanded = nil
         if lastDecision != "auto" { log("fan automatic"); lastDecision = "auto" }
         if wasManual != false {
             if !dryRun && !reader.setAuto(fans) { error = "could not write to the SMC" }
             wasManual = false
         }
-        writeStatus(FanStatus(time: Date(), manual: false, targetRPM: nil, winner: nil, sourceTemp: nil, error: error, dryRun: dryRun))
+        writeStatus(FanStatus(time: now, manual: false, targetRPM: nil, winner: nil, sourceTemp: nil, error: error, dryRun: dryRun))
     }
 
+    if dryRun && ramping, let c = commanded { log(String(format: "  ramp %.0f RPM", c)) }
+    let pause = ramping ? Ramp.tick : interval
     var slept = 0.0
-    while slept < interval && stopRequested == 0 { usleep(250_000); slept += 0.25 }
+    while slept < pause && stopRequested == 0 { usleep(250_000); slept += 0.25 }
 }
 
 if !dryRun { reader.setAuto(reader.fans()) }

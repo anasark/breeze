@@ -7,6 +7,7 @@ A free fan control app for Apple silicon MacBooks. Pick the sensor and the tempe
 - Presets that watch any sensor: battery, CPU, GPU, SSD, or the hottest of all
 - Several presets can be on at once. The one asking for the fastest fan wins
 - Manual mode to hold the fan at any RPM
+- Gentle speed changes: the fan winds up over a few seconds and slows down gradually before handing back to macOS, instead of jumping
 - Shows every temperature sensor the Mac has (142 on an M5 MacBook Pro)
 - A safety limit: at 95°C on the CPU or GPU the fan goes to full speed, whatever the settings
 - Lives in the menu bar. Next to the fan icon it can show the hottest temperature (battery, CPU, GPU or SSD), the fan speed while it spins, both, or neither

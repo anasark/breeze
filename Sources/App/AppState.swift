@@ -174,7 +174,12 @@ final class AppState {
         case .outdated: return "Breeze was updated, the helper needs updating too"
         case .running, .dryRun:
             if let s = status, s.manual, let w = s.winner {
-                return w == "Manual" ? "Manual, held at \(formatRPM(s.targetRPM ?? 0)) RPM" : "Preset: \(w)"
+                switch w {
+                case "Manual": return "Manual, held at \(formatRPM(s.targetRPM ?? 0)) RPM"
+                case "Easing off": return "Slowing down gently, then back to macOS"
+                case "Safety limit": return "Safety limit, full speed"
+                default: return "Preset: \(w)"
+                }
             }
             return config.enabled ? "macOS, no preset has kicked in yet" : "Auto mode, macOS runs the fan"
         }
