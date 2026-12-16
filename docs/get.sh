@@ -14,6 +14,12 @@ fail() { echo "Breeze: $1" >&2; exit 1; }
 MAJOR="$(sw_vers -productVersion | cut -d. -f1)"
 [ "$MAJOR" -ge 14 ] || fail "macOS 14 or later is required (this Mac has $(sw_vers -productVersion))."
 
+# Breeze sets the fan speed, so a Mac without a fan (every MacBook Air) has nothing for it to do.
+MODEL="$(system_profiler SPHardwareDataType 2>/dev/null | awk -F': ' '/Model Name/ {print $2; exit}')"
+case "$MODEL" in
+    *"MacBook Air"*) fail "this $MODEL has no fan, so there is nothing for Breeze to control. Breeze needs a MacBook Pro or another Mac with a fan." ;;
+esac
+
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

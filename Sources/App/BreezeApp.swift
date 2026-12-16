@@ -61,13 +61,15 @@ struct MenuPanel: View {
             HStack(spacing: 14) {
                 ZStack {
                     FanRing(rpm: fan?.actual ?? 0, maxRPM: fan?.maxRPM ?? 6000, lineWidth: 7, animated: animated)
-                    FanBlades(rpm: fan?.actual ?? 0, color: Theme.accent, animated: animated).frame(width: 30, height: 30)
+                    FanBlades(rpm: fan?.actual ?? 0, color: state.noFan ? Theme.faint : Theme.accent, animated: animated).frame(width: 30, height: 30)
                 }
                 .frame(width: 68, height: 68)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(formatRPM(fan?.actual ?? 0)).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
-                        Text("RPM").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.faint)
+                        Text(state.noFan ? "No fan" : formatRPM(fan?.actual ?? 0)).font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                        if !state.noFan {
+                            Text("RPM").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.faint)
+                        }
                     }
                     .foregroundStyle(Theme.text)
                     Text(state.controlSummary).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -75,39 +77,44 @@ struct MenuPanel: View {
             }
 
             HStack(spacing: 8) {
-                mini("Battery", "battery.75percent", s[.battery])
-                mini("CPU", "cpu", s[.cpuMax])
-                mini("GPU", "square.stack.3d.up.fill", s[.gpu])
-                mini("SSD", "internaldrive", s[.ssd])
-            }
-
-            ModeControl(compact: true)
-            if state.mode == .manual {
-                ManualRPMControl()
-                    .padding(12)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("PRESETS").font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(Theme.faint)
-                ForEach(state.config.presets) { p in
-                    HStack(spacing: 8) {
-                        Image(systemName: p.source.symbol).font(.system(size: 11)).foregroundStyle(Theme.muted).frame(width: 16)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(p.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
-                            Text("\(formatTemp(p.startTemp))–\(formatTemp(p.fullTemp)) · \(p.source.label)").font(.system(size: 10)).foregroundStyle(Theme.faint)
-                        }
-                        Spacer()
-                        Toggle("", isOn: Binding(get: { p.active }, set: { v in var q = p; q.active = v; state.update(q) }))
-                            .toggleStyle(BreezeSwitch(small: true)).labelsHidden()
+                ForEach(state.heatTiles, id: \.self) { t in
+                    if t == .battery, let p = state.power {
+                        mini(t.name, p.symbol, s[t.source], symbolColor: p.charging ? Theme.charge : nil)
+                    } else {
+                        mini(t.name, t.symbol, s[t.source])
                     }
-                    .opacity(state.mode == .presets ? 1 : 0.45)
                 }
             }
-            .padding(12)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            if state.service != .running {
+            if !state.noFan {
+                ModeControl(compact: true)
+                if state.mode == .manual {
+                    ManualRPMControl()
+                        .padding(12)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("PRESETS").font(.system(size: 10, weight: .semibold)).tracking(1).foregroundStyle(Theme.faint)
+                    ForEach(state.config.presets) { p in
+                        HStack(spacing: 8) {
+                            Image(systemName: p.source.symbol).font(.system(size: 11)).foregroundStyle(Theme.muted).frame(width: 16)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.text)
+                                Text("\(formatTemp(p.startTemp))–\(formatTemp(p.fullTemp)) · \(p.source.label)").font(.system(size: 10)).foregroundStyle(Theme.faint)
+                            }
+                            Spacer()
+                            Toggle("", isOn: Binding(get: { p.active }, set: { v in var q = p; q.active = v; state.update(q) }))
+                                .toggleStyle(BreezeSwitch(small: true)).labelsHidden()
+                        }
+                        .opacity(state.mode == .presets ? 1 : 0.45)
+                    }
+                }
+                .padding(12)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            if state.service != .running && !state.noFan {
                 Text(state.service == .notInstalled ? "Fan control is not enabled yet. Open Breeze to enable it." : state.controlSummary)
                     .font(.system(size: 11)).foregroundStyle(Color(hex: 0xFF8A4C))
             }
@@ -129,9 +136,9 @@ struct MenuPanel: View {
         .background(Theme.bg)
     }
 
-    private func mini(_ name: String, _ symbol: String, _ v: Double?) -> some View {
+    private func mini(_ name: String, _ symbol: String, _ v: Double?, symbolColor: Color? = nil) -> some View {
         VStack(spacing: 4) {
-            Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(v.map(Theme.temp) ?? Theme.faint)
+            Image(systemName: symbol).font(.system(size: 11)).foregroundStyle(symbolColor ?? v.map(Theme.temp) ?? Theme.faint)
             Text(formatTemp(v)).font(.system(size: 15, weight: .bold, design: .rounded)).foregroundStyle(Theme.text)
             Text(name).font(.system(size: 10)).foregroundStyle(Theme.faint)
         }

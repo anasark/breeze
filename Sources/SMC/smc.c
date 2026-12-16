@@ -23,12 +23,27 @@ static bool call(SMCParam *in, SMCParam *out) {
     return kr == KERN_SUCCESS && out->result == 0;
 }
 
+// A key's size and type never change, so each is asked for once. Halves the calls per read.
+enum { CACHE_SIZE = 1024 };
+static struct { uint32_t key; SMCKeyInfo info; } cache[CACHE_SIZE];
+
 static bool keyinfo(const char *key, SMCKeyInfo *info) {
+    uint32_t k = k2u(key);
+    uint32_t slot = (k * 2654435761u) % CACHE_SIZE;
+    for (int i = 0; i < 8; i++) {
+        uint32_t s = (slot + i) % CACHE_SIZE;
+        if (cache[s].key == k) { *info = cache[s].info; return true; }
+        if (cache[s].key == 0) break;
+    }
     SMCParam in = {0}, out = {0};
-    in.key = k2u(key);
+    in.key = k;
     in.data8 = CMD_READ_KEYINFO;
     if (!call(&in, &out)) return false;
     *info = out.keyInfo;
+    for (int i = 0; i < 8; i++) {
+        uint32_t s = (slot + i) % CACHE_SIZE;
+        if (cache[s].key == 0) { cache[s].key = k; cache[s].info = out.keyInfo; break; }
+    }
     return true;
 }
 

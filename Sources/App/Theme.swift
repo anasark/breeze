@@ -9,6 +9,8 @@ enum Theme {
     static let muted = Color(hex: 0x8B94A4)
     static let faint = Color(hex: 0x5A6372)
     static let accent = Color(hex: 0x3DD6C6)
+    /// Battery charging.
+    static let charge = Color(hex: 0x3DD6A0)
 
     /// Temperature colors: cool blue → green → yellow → orange → red.
     static func temp(_ t: Double) -> Color {

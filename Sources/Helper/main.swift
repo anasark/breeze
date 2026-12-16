@@ -101,6 +101,11 @@ while stopRequested == 0 {
             }
         }
     }
+    // No fan (every MacBook Air): nothing to set, macOS keeps the chip cool by slowing it down.
+    if fans.isEmpty {
+        best = nil
+        if lastDecision != "nofan" { log("this Mac has no fan, nothing to control"); lastDecision = "nofan" }
+    }
     // The safety limit applies even when control is switched off.
     if let chip = temps.chipMax, chip >= (config?.failsafeTemp ?? 95), let maxRPM = fans.map(\.maxRPM).max() {
         best = (maxRPM, "Safety limit", chip)
@@ -138,7 +143,7 @@ while stopRequested == 0 {
         writeStatus(FanStatus(time: now, manual: true, targetRPM: floor, winner: "Easing off", sourceTemp: nil, error: error, dryRun: dryRun))
     } else {
         commanded = nil
-        if lastDecision != "auto" { log("fan automatic"); lastDecision = "auto" }
+        if lastDecision != "auto" && !fans.isEmpty { log("fan automatic"); lastDecision = "auto" }
         if wasManual != false {
             if !dryRun && !reader.setAuto(fans) { error = "could not write to the SMC" }
             wasManual = false

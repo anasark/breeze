@@ -11,16 +11,55 @@ enum ServiceState: Equatable {
     case outdated
 }
 
+enum HeatTile: CaseIterable {
+    case battery, cpu, gpu, ssd
+
+    var name: String {
+        switch self {
+        case .battery: return "Battery"
+        case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .ssd: return "SSD"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .battery: return "battery.75percent"
+        case .cpu: return "cpu"
+        case .gpu: return "square.stack.3d.up.fill"
+        case .ssd: return "internaldrive"
+        }
+    }
+    var source: SensorSource {
+        switch self {
+        case .battery: return .battery
+        case .cpu: return .cpuMax
+        case .gpu: return .gpu
+        case .ssd: return .ssd
+        }
+    }
+}
+
 @Observable
 final class AppState {
     var readings: [SensorReading] = []
     var fans: [FanInfo] = []
+    /// True on Macs without a fan, such as every MacBook Air: Breeze can only show temperatures there.
+    var noFan = false
+    /// Charger and charging state; nil on a Mac without a battery.
+    var power: PowerInfo?
+    /// False while the dashboard window is hidden behind other windows or minimized, so its animations stop.
+    var dashboardVisible = true
     var status: FanStatus?
     var service: ServiceState = .notInstalled
     var lastError: String?
     // View state lives here, not in @State: the Command Line Tools ship without the SwiftUI macro plugin.
     var editing: PresetDraft?
-    var expandedGroups: Set<SensorGroup> = [.cpu, .battery, .storage, .power]
+    /// Sensor groups opened in "All temperature sensors". All closed at first: the cards at the top
+    /// already show the main temperatures. Remembered between launches.
+    var expandedGroups = Set((UserDefaults.standard.stringArray(forKey: "expandedGroups") ?? []).compactMap(SensorGroup.init(rawValue:))) {
+        didSet { UserDefaults.standard.set(expandedGroups.map(\.rawValue), forKey: "expandedGroups") }
+    }
     /// Last manual RPM, reused when switching back to Manual.
     var lastManualRPM: Double = 4000
 
@@ -46,6 +85,14 @@ final class AppState {
     @ObservationIgnored let dir = BreezeFiles.userDir()
 
     var sources: SourceTemps { SourceTemps(readings) }
+
+    /// Order of the four headline temperatures. Some Macs (such as M1 models) report no GPU
+    /// temperature: its tile then moves to the end, so the ones with a reading come first.
+    var heatTiles: [HeatTile] {
+        var tiles = HeatTile.allCases
+        if sources[.gpu] == nil { tiles.removeAll { $0 == .gpu }; tiles.append(.gpu) }
+        return tiles
+    }
     var fan: FanInfo? { fans.first }
 
     init(startTimer: Bool = true) {
@@ -65,7 +112,12 @@ final class AppState {
 
     func refresh() {
         readings = reader.temperatures()
-        fans = reader.fans()
+        // BREEZE_PRETEND_NO_GPU=1 hides the GPU sensors, to see the layout of a Mac that reports none.
+        if ProcessInfo.processInfo.environment["BREEZE_PRETEND_NO_GPU"] != nil { readings.removeAll { $0.group == .gpu } }
+        // BREEZE_PRETEND_NO_FAN=1 shows the fanless layout on a Mac that has a fan, for testing.
+        fans = ProcessInfo.processInfo.environment["BREEZE_PRETEND_NO_FAN"] == nil ? reader.fans() : []
+        noFan = reader.isOpen && fans.isEmpty
+        power = PowerInfo.read()
         let statusURL = dir.appendingPathComponent(BreezeFiles.statusName)
         status = (try? Data(contentsOf: statusURL)).flatMap { try? BreezeFiles.decoder.decode(FanStatus.self, from: $0) }
         let installed = FileManager.default.fileExists(atPath: BreezeFiles.plistPath)
@@ -91,6 +143,7 @@ final class AppState {
     // MARK: - Install / remove the helper
 
     func installService() {
+        guard !noFan else { return }
         guard let helper = Bundle.main.url(forResource: "breeze-helper", withExtension: nil) else {
             lastError = "breeze-helper is missing from the app bundle"
             return
@@ -168,6 +221,7 @@ final class AppState {
 
     /// A short line on what is running the fan right now.
     var controlSummary: String {
+        if noFan { return "This Mac has no fan. Breeze shows its temperatures." }
         switch service {
         case .notInstalled: return "Fan control is not enabled yet, macOS runs the fan"
         case .notResponding: return "The helper is not responding"

@@ -1,21 +1,104 @@
+import AppKit
 import SwiftUI
 
 /// Hand-drawn fan blades that spin with the RPM.
+/// The spin runs in Core Animation, so the app does no work per frame.
 struct FanBlades: View {
     var rpm: Double
     var color: Color
     var animated = true
 
     var body: some View {
-        TimelineView(.animation(paused: !animated || rpm <= 0)) { ctx in
-            let t = ctx.date.timeIntervalSinceReferenceDate
+        if animated {
             // Slowed down so it stays easy on the eyes: 6000 RPM ≈ 1.5 turns a second.
-            let angle = animated ? (t * rpm / 4000 * 360).truncatingRemainder(dividingBy: 360) : 18
-            BladeShape()
-                .fill(color.gradient)
-                .overlay(Circle().fill(Theme.card).frame(width: 14, height: 14).overlay(Circle().fill(color).frame(width: 6, height: 6)))
-                .rotationEffect(.degrees(angle))
+            Spinner(turnsPerSecond: rpm / 4000, color: color)
+        } else {
+            BladeArt(color: color).rotationEffect(.degrees(18))
         }
+    }
+}
+
+struct BladeArt: View {
+    var color: Color
+
+    var body: some View {
+        BladeShape()
+            .fill(color.gradient)
+            .overlay(Circle().fill(Theme.card).frame(width: 14, height: 14).overlay(Circle().fill(color).frame(width: 6, height: 6)))
+    }
+}
+
+/// Draws the blades once into a layer and lets Core Animation turn it.
+struct Spinner: NSViewRepresentable {
+    var turnsPerSecond: Double
+    var color: Color
+
+    func makeNSView(context: Context) -> SpinnerView { SpinnerView() }
+
+    func updateNSView(_ view: SpinnerView, context: Context) {
+        view.color = color
+        view.turnsPerSecond = turnsPerSecond
+    }
+}
+
+final class SpinnerView: NSView {
+    private let blades = CALayer()
+    private var drawn: (Color, CGSize, CGFloat)?
+
+    var color: Color = .clear { didSet { if color != oldValue { redraw() } } }
+    var turnsPerSecond: Double = 0 { didSet { if turnsPerSecond != oldValue { applySpeed() } } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.addSublayer(blades)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        blades.bounds = CGRect(origin: .zero, size: bounds.size)
+        blades.position = CGPoint(x: bounds.midX, y: bounds.midY)
+        CATransaction.commit()
+        redraw()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        redraw()
+        applySpeed()
+    }
+
+    private func redraw() {
+        let size = bounds.size, scale = window?.backingScaleFactor ?? 2
+        guard size.width > 0, size.height > 0 else { return }
+        if let d = drawn, d.0 == color, d.1 == size, d.2 == scale { return }
+        let renderer = ImageRenderer(content: BladeArt(color: color).frame(width: size.width, height: size.height))
+        renderer.scale = scale
+        blades.contents = renderer.cgImage
+        blades.contentsScale = scale
+        drawn = (color, size, scale)
+    }
+
+    private func applySpeed() {
+        if blades.animation(forKey: "spin") == nil {
+            let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+            spin.fromValue = 0
+            spin.toValue = -2 * Double.pi // clockwise
+            spin.duration = 1
+            spin.repeatCount = .infinity
+            spin.isRemovedOnCompletion = false
+            blades.add(spin, forKey: "spin")
+        }
+        // Change speed without a jump: carry the current angle over.
+        let now = CACurrentMediaTime()
+        let local = blades.convertTime(now, from: nil)
+        blades.beginTime = now
+        blades.timeOffset = local
+        blades.speed = Float(max(0, turnsPerSecond))
     }
 }
 
@@ -146,6 +229,8 @@ struct Pill: View {
 /// Thin temperature bar, 20–100°C.
 struct TempBar: View {
     var value: Double
+    /// While the battery charges: position (0...1) of a light that runs along the bar.
+    var sweep: Double? = nil
 
     var body: some View {
         GeometryReader { geo in
@@ -153,9 +238,35 @@ struct TempBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.cardHi)
                 Capsule().fill(Theme.temp(value)).frame(width: geo.size.width * f)
+                if let sweep {
+                    let w = geo.size.width * 0.35
+                    LinearGradient(colors: [Theme.charge.opacity(0), Theme.charge.opacity(0.9), Theme.charge.opacity(0)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: w)
+                        .offset(x: (geo.size.width + w) * sweep - w)
+                }
             }
+            .clipShape(Capsule())
         }
         .frame(height: 4)
+    }
+}
+
+/// Drives the charging look: hands its content a phase that loops 0...1 every two seconds.
+/// Holds still (for snapshots) when not active.
+struct ChargingPulse<Content: View>: View {
+    var active: Bool
+    var period: Double = 2
+    @ViewBuilder var content: (Double) -> Content
+
+    var body: some View {
+        if active {
+            TimelineView(.animation(minimumInterval: 1.0 / 20)) { ctx in
+                content(ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period)
+            }
+        } else {
+            content(0.55)
+        }
     }
 }
 
